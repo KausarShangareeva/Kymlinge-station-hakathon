@@ -1077,12 +1077,17 @@ Look at it to freeze it. Back away to win some distance.</p>
   try { best = parseInt(localStorage.getItem("sista-best-3d") || "0", 10) || 0; } catch (e) {}
   // Saved high scores (top 5) and a rank title for the points you hold.
   var DIFFS = {
-    easy:   { name: "Easy",   mw: 7, mh: 4, loops: 0.32, braid: 0.7, buns: 22, gap: 1.45, fake: 0.15, boss: 4, bossK: 0.2, strain: 0.8, exitNear: true },
-    medium: { name: "Medium", mw: 9, mh: 5, loops: 0.18, braid: 0,   buns: 16, gap: 1.0,  fake: 0.28, boss: 3, bossK: 0.3, strain: 1.0, exitNear: false }
+    easy:   { name: "Easy",   mw: 7, mh: 4, loops: 0.32, braid: 0.7, buns: 22, gap: 1.45, fake: 0.15, boss: 4, bossK: 0.2, strain: 0.8, exitNear: true, needBuns: false },
+    medium: { name: "Medium", mw: 9, mh: 5, loops: 0.18, braid: 0,   buns: 16, gap: 1.0,  fake: 0.28, boss: 3, bossK: 0.3, strain: 1.0, exitNear: false, needBuns: true },
+    hard:   { name: "Hard",   mw: 11, mh: 6, loops: 0.08, braid: 0,  buns: 10, gap: 0.65, fake: 0.42, boss: 3, bossK: 0.45, strain: 1.25, exitNear: false, needBuns: true }
   };
+  var DIFF_ORDER = ["easy", "medium", "hard"];
   var diffKey = "medium";
   try { var dk0 = localStorage.getItem("kymlinge-diff"); if (dk0 && DIFFS[dk0]) diffKey = dk0; } catch (e) {}
   function D() { return DIFFS[diffKey]; }
+  function bunsLeft() { var n = 0; for (var i = 0; i < items.length; i++) if (items[i].type === "bun") n++; return n; }
+  function lockedBuns() { return gmode === "escape" && D().needBuns && bunsLeft() > 0; }   // Medium and Hard: the exit stays shut until every bun is collected
+  var exitLockT = 0;
   var horseHeld = false;
   var highs = [], runDone = false, lastRec = null;
   try { highs = JSON.parse(localStorage.getItem("kymlinge-highscores") || "[]"); } catch (e) {}
@@ -1383,12 +1388,19 @@ Look at it to freeze it. Back away to win some distance.</p>
       hitstopT = 0.14; shakeJ = 1; fovPunch = 7; goldFlash(0.8); sparkBurst(90, GOLD, 560, 5);
     } else if (it.rare) { rareChime(); showToast("Kardemummabulle · RARE · +5"); sparkBurst(30, GOLD, 340, 3.5); goldFlash(0.28); fovPunch = 2.5; shakeJ = 0.25; }
     else { chime(false); showToast("Kanelbulle · +2"); sparkBurst(10, CREAM, 190, 2.6, 0.5, 0.62); }
+    if (D().needBuns && gmode === "escape" && (it.type === "bun")) {
+      var nl = bunsLeft();
+      if (nl === 0) { showToast("All buns collected · the exit is open"); rareChime(); goldFlash(0.35); }
+      else showToast((it.rare ? "Kardemummabulle · RARE · +5" : "Kanelbulle · +2") + " · " + nl + " left to open the exit");
+    }
   }
   function animItems(dt) {
     for (var si = 0; si < signs.length; si++) { var sg = signs[si]; if (!sg.panel) continue; sg.ph += dt * (sg.broken ? 1.1 : 0.6); sg.panel.rotation.z = sg.tilt + Math.sin(sg.ph) * (sg.broken ? 0.05 : 0.008); }
     for (var i = 0; i < items.length; i++) { var it = items[i]; it.ph += dt * 2; if (it.type === "horse") it.mesh.rotation.y = Math.atan2(px - it.x, pz - it.z) + Math.sin(it.ph * 0.5) * 0.35; else it.mesh.rotation.y += dt * 0.6; it.mesh.position.y = it.type === "horse" ? 0.05 + Math.sin(it.ph) * 0.03 : 0.85 + Math.sin(it.ph) * 0.12; }    // the buns float in the air, bobbing
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) document.getElementById("toast").classList.remove("show"); }
   }
+  var DANGER_R = 6;   // metres: inside this ring round the player the monster never teleports away and never appears
+  function entDist() { return Math.hypot(ent.position.x - px, ent.position.z - pz); }
   function vanish() { ent.visible = false; ent.position.set(-999, 0, -999); tgt = null; dmapCx = -1; }
   function callIt() { if (vis.phase === "calm" && gmode !== "boss") { vis.next = vis.t + 1.2 + Math.random() * 1.8; vis.first = false; vis.noFake = true; } }
   function shorten(f) { if (vis.phase === "calm") vis.next = vis.t + Math.max(3, (vis.next - vis.t) * f); }
@@ -1409,6 +1421,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     var pcx = Math.floor(px / CELL), pcz = Math.floor(pz / CELL), b = bfs(pcx, pcz), best = null, bs = -9, x, z, fx = -Math.sin(yaw), fz = -Math.cos(yaw), lo = first ? 4 : 6, hi = first ? 6 : 9;
     for (z = 0; z < gh; z++) for (x = 0; x < gw; x++) {
       var dd = b.d[z][x]; if (dd < lo || dd > hi || grid[z][x] !== 0) continue;
+      if (Math.hypot((x + 0.5) * CELL - px, (z + 0.5) * CELL - pz) < DANGER_R) continue;   // never pop up inside the danger ring
       var wx = (x + 0.5) * CELL, wz = (z + 0.5) * CELL, dx = wx - px, dz = wz - pz, hl = Math.hypot(dx, dz) || 1, dot = (dx * fx + dz * fz) / hl;
       var sc = (first ? dot : -dot * 0.5) + Math.random() * 0.7 - (canSee(wx, wz, 15) && !first ? 1.5 : 0);
       if (sc > bs) { bs = sc; best = [wx, wz]; }
@@ -1437,7 +1450,7 @@ Look at it to freeze it. Back away to win some distance.</p>
         if (vis.fake) endVisit(true);
         else { var f = vis.first; spawnVisit(f); vis.phase = "visit"; vis.t = 0; vis.dur = Math.min(30, 14 + 3 * level) * (0.75 + Math.random() * 0.55); }
       }
-    } else if (vis.t >= vis.dur && (!seen || vis.t > vis.dur + 14)) endVisit(false);
+    } else if (vis.t >= vis.dur && (!seen || vis.t > vis.dur + 14) && entDist() >= DANGER_R) endVisit(false);   // never vanishes while it is inside the danger ring
   }
 
   /* ---------- The wrecked Cx car: the train you were thrown out of ----------
@@ -1719,7 +1732,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     });
     levelGroup.add(g);
   }
-  var stairInfo = [], exitDir = null, exitGlow = null, grafPlanes = [];
+  var stairInfo = [], exitDir = null, exitGlow = null, exitDoor = null, grafPlanes = [];
   var greenGlowMat = new THREE.SpriteMaterial({ map: whiteGlowTex(), color: 0x35ff7a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.12, fog: false });
   var exitSignImg = null;
   function exitSignTex() {
@@ -1961,6 +1974,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     yaw += dy * Math.min(1, dt * 3); pitch += (0.1 - pitch) * Math.min(1, dt * 2);
     stepT -= dt; if (stepT <= 0 && u < 0.9) { footstep(1, 0); stepT = 0.5; }
     if (exitGlow) exitGlow.material.opacity = 0.6 + 0.4 * u;
+    if (exitDoor) exitDoor.rotation.y = Math.min(1, exitT / 1.5) * 1.65;   // you push the bar and the fire door swings OUT, away from you
     setFade(Math.max(0, (u - 0.55) / 0.45) * 0.98, "#eaf3ff");
     lightT -= dt; if (lightT <= 0) { updateLights(); lightT = 0.12; }
     if (exitT >= T + 0.25) {
@@ -2365,7 +2379,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     }
 
     // the way out: a short stairway up to an open doorway full of cold night light
-    exitDir = null;
+    exitDir = null; exitDoor = null;
     for (i = 0; i < 4; i++) {
       var dx = DIRS[i][0], dz = DIRS[i][1];
       if (grid[exit[1] + dz][exit[0] + dx] === 1) {
@@ -2375,10 +2389,27 @@ Look at it to freeze it. Back away to win some distance.</p>
         for (dk = 0; dk < 6; dk++) addBox(eg, wallMat, 2.3, 0.15 * (dk + 1), 0.2, 0, 0.15 * (dk + 1) / 2, 0.2 + 0.2 * dk);
         [-1.05, 1.05].forEach(function (sx3) { var rl2 = addBox(eg, trainDark, 0.05, 0.05, 1.4, sx3, 0.95, 0.75); rl2.rotation.x = -0.6; });
         var lit = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.8), new THREE.MeshBasicMaterial({ color: 0xe6f1ff })); lit.position.set(0, 1.8, CELL / 2 - 0.05); lit.rotation.y = Math.PI; eg.add(lit);
-        addBox(eg, trainDark, 0.14, 1.9, 0.12, -0.92, 1.75, CELL / 2 - 0.06); addBox(eg, trainDark, 0.14, 1.9, 0.12, 0.92, 1.75, CELL / 2 - 0.06); addBox(eg, trainDark, 1.98, 0.14, 0.12, 0, 2.72, CELL / 2 - 0.06);
-        var top = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.53), new THREE.MeshBasicMaterial({ map: exitSignTex(), fog: false, color: 0xd8e8dc })); top.position.set(0, 2.98, CELL / 2 - 0.06); top.rotation.y = Math.PI; eg.add(top);
-        var sgl = new THREE.Sprite(greenGlowMat); sgl.scale.set(3.2, 1.5, 1); sgl.position.set(0, 2.98, CELL / 2 - 0.3); eg.add(sgl);
-        lightSrc.push({ x: exitPos.x + dx * 0.9, y: 2.9, z: exitPos.z + dz * 0.9, c: 0x35ff7a, k: 0.7, dist: 6 });
+        // Red steel fire door with an EXIT plate and a push bar, in a red frame; it swings open as you leave.
+        var redM = new THREE.MeshStandardMaterial({ color: 0xa8201a, roughness: 0.5, metalness: 0.25, emissive: 0x120403 });
+        addBox(eg, redM, 0.16, 1.95, 0.16, -0.93, 1.75, CELL / 2 - 0.08); addBox(eg, redM, 0.16, 1.95, 0.16, 0.93, 1.75, CELL / 2 - 0.08); addBox(eg, redM, 2.02, 0.16, 0.16, 0, 2.77, CELL / 2 - 0.08);
+        exitDoor = new THREE.Group(); exitDoor.position.set(0.85, 0, CELL / 2 - 0.1); eg.add(exitDoor);   // hinge on the right edge
+        var leafT = canvasTex(340, 360, function (c, w, h) {
+          var gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "#b8241d"); gr.addColorStop(0.5, "#c4281f"); gr.addColorStop(1, "#a51d17");
+          c.fillStyle = gr; c.fillRect(0, 0, w, h);
+          c.strokeStyle = "rgba(0,0,0,0.25)"; c.lineWidth = 4; c.strokeRect(14, 14, w - 28, h - 28);
+          c.strokeStyle = "#ead9b8"; c.lineWidth = 4; c.strokeRect(92, 52, 156, 66);                           // EXIT plate
+          c.fillStyle = "#ead9b8"; c.font = "700 40px 'Archivo', 'Helvetica Neue', Arial, sans-serif"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText("EXIT", 150, 86);
+          c.strokeStyle = "#ead9b8"; c.fillStyle = "#ead9b8"; c.lineCap = "round"; c.lineWidth = 5;
+          c.beginPath(); c.arc(123, 72, 5, 0, 6.283); c.fill();
+          c.beginPath(); c.moveTo(121, 80); c.lineTo(115, 94); c.moveTo(121, 83); c.lineTo(130, 90); c.moveTo(120, 84); c.lineTo(110, 88); c.moveTo(115, 94); c.lineTo(125, 100); c.lineTo(122, 108); c.moveTo(115, 94); c.lineTo(107, 105); c.stroke();
+          c.fillStyle = "#9aa1a4"; c.fillRect(34, 192, 14, 40); c.fillRect(w - 48, 192, 14, 40);               // bar brackets
+          c.fillStyle = "#d9dde0"; c.fillRect(40, 207, w - 80, 9);                                           // push bar
+          for (var n = 0; n < 220; n++) { c.fillStyle = "rgba(0,0,0," + (Math.random() * 0.08).toFixed(3) + ")"; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+        });
+        texKeep.push(leafT);
+        var leaf = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 0.05), redM); leaf.position.set(-0.85, 1.8, 0); exitDoor.add(leaf);
+        var leafFace = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.8), new THREE.MeshStandardMaterial({ map: leafT, roughness: 0.5, metalness: 0.2, emissive: 0xffffff, emissiveMap: leafT, emissiveIntensity: 0.18 }));
+        leafFace.position.set(-0.85, 1.8, -0.027); leafFace.rotation.y = Math.PI; exitDoor.add(leafFace);
         exitGlow = new THREE.Sprite(coldGlowMat); exitGlow.scale.set(4.0, 2.8, 1); exitGlow.position.set(0, 1.55, CELL / 2 - 0.4); eg.add(exitGlow);
         levelGroup.add(eg);
         lightSrc.push({ x: exitPos.x + dx * 1.0, y: 2.0, z: exitPos.z + dz * 1.0, c: 0xcfe6ff, k: 2.6, dist: 12, tube: true });
@@ -2712,7 +2743,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     el.blinkBtn.classList.toggle("down", v);
   }
   function updateHud() {
-    el.level.textContent = gmode === "boss" ? "Destroy it · hits left " + bossHP : gmode === "hunt" ? "Hunt · second deaths " + caught + "/" + (hunted.length || HUNT_N) : "The station · " + D().name;
+    el.level.textContent = gmode === "boss" ? "Destroy it · hits left " + bossHP : gmode === "hunt" ? "Hunt · second deaths " + caught + "/" + (hunted.length || HUNT_N) : "The station · " + D().name + (D().needBuns && gmode === "escape" && items.length ? " · buns left " + bunsLeft() : "");
     el.best.textContent = "Best " + Math.max(bestPts(), score); el.score.textContent = "Points " + score + " · " + rankOf(score);
   }
   var camYaw = 0, camRoll = 0;
@@ -3457,7 +3488,11 @@ Look at it to freeze it. Back away to win some distance.</p>
     var d = Math.hypot(ent.position.x - px, ent.position.z - pz);
     if (d < 0.9 && !grace) { die(); return; }
     if (gmode === "boss") { bossCool -= dt; if (seen && d < 2.2 && bossCool <= 0) { hitBoss(); } }
-    if (Math.hypot(exitPos.x - px, exitPos.z - pz) < 1.2) { beginExit(); return; }
+    exitLockT -= dt;
+    if (Math.hypot(exitPos.x - px, exitPos.z - pz) < 1.2) {
+      if (lockedBuns()) { if (exitLockT <= 0) { exitLockT = 2.6; showToast("The door is locked · collect all buns · " + bunsLeft() + " left"); try { thump(0.4, 70, 0.25); } catch (e) {} } }
+      else { beginExit(); return; }
+    }
 
     lid += ((closed ? 1 : 0) - lid) * Math.min(1, dt * (closed ? 16 : 9));
     audioStep(dt, d, !seen); lineTick(dt, d, seen);
@@ -3850,7 +3885,7 @@ Look at it to freeze it. Back away to win some distance.</p>
   el.diffBtn.addEventListener("click", function () {
     el.diffBtn.blur();
     if (state === "play" || state === "exiting" || state === "choice") { showToast("Change difficulty between runs"); return; }
-    diffKey = diffKey === "easy" ? "medium" : "easy"; diffLabel();
+    diffKey = DIFF_ORDER[(DIFF_ORDER.indexOf(diffKey) + 1) % DIFF_ORDER.length]; diffLabel();
     try { localStorage.setItem("kymlinge-diff", diffKey); } catch (e) {}
     updateHud(); showToast(D().name + " applies to your next run");
   });
@@ -4146,6 +4181,8 @@ Look at it to freeze it. Back away to win some distance.</p>
       player: { get: function () { return { x: px, z: pz }; } }
     });
     window.__game.hunt = startHunt;
+    window.__game.visObj = function () { return vis; }; window.__game.entDist = entDist;
+    window.__game.atExit = function (d, k) { if (!exitDir) return false; px = exitPos.x - exitDir.dx * d; pz = exitPos.z - exitDir.dz * d; yaw = Math.atan2(-exitDir.dx, -exitDir.dz); pitch = 0; if (exitDoor) exitDoor.rotation.y = (k || 0) * 1.65; return true; };
     window.__game.signList = function () { return signs.map(function (s) { return [s.x, s.z, s.ry, s.kind]; }); };
     window.__game.tp = function (x, z, y) { px = x; pz = z; yaw = y; pitch = 0; };
     window.__game.hands = function () { var o = []; levelGroup.traverse(function (m) { if (m.isMesh && m.material && m.material.map === handTex && handTex) o.push([m.position.x, m.position.y, m.position.z, m.rotation.y]); }); return o; };
