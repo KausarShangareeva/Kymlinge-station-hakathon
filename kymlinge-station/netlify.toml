@@ -1,0 +1,4 @@
+# Netlify (when Base directory is set to kymlinge-station): publish this folder as is.
+[build]
+  publish = "."
+  command = ""

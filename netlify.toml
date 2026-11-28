@@ -1,0 +1,5 @@
+# Netlify: the game is a static site in kymlinge-station/, no build step.
+[build]
+  base = "kymlinge-station"
+  publish = "."
+  command = ""
