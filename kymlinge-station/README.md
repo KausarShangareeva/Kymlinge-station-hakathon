@@ -4,7 +4,9 @@ A short first-person horror game set in the closed, empty Kymlinge station on th
 
 ## Play
 
-Open `index.html` in a browser. No build step. Three.js loads from a CDN; the entity model and sounds are the `.glb` and `.mp3` files next to it.
+**▶ Play online: [Kymlinge Station](https://kymlinge-station.netlify.app/)** (desktop browser, keyboard and mouse, sound on).
+
+To run it locally, serve this folder with any static server (for example `python3 -m http.server`) and open `index.html`; opening the file directly from disk will not load the models and sounds. No build step. Three.js and the other libraries are in `vendor/`.
 
 Add `?demo` to the URL to watch an autopilot play a run.
 
