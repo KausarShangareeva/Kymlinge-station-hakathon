@@ -712,7 +712,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     var events = bloodRules.advance(bloodTrail, x, z, bloodPools, bloodAge);
     events.forEach(function (event) {
       if (event.print && !solid(event.print.x, event.print.z)) addBloodPrint(event.print);
-      if (event.wet) wetFootstep(gmode === "hunt" && held ? 0.45 : 1);
+      if (event.wet) { wetFootstep(gmode === "hunt" && held ? 0.45 : 1); try { bloodLine(); } catch (e) {} }
     });
   }
 
@@ -1346,7 +1346,8 @@ Look at it to freeze it. Back away to win some distance.</p>
     else { chime(false); showToast("Kanelbulle · +2"); sparkBurst(10, CREAM, 190, 2.6, 0.5, 0.62); }
   }
   function animItems(dt) {
-    for (var i = 0; i < items.length; i++) { var it = items[i]; it.ph += dt * 2; if (it.type === "horse") it.mesh.rotation.y = Math.atan2(px - it.x, pz - it.z) + Math.sin(it.ph * 0.5) * 0.35; else it.mesh.rotation.y += dt * 0.6; it.mesh.position.y = Math.sin(it.ph) * 0.03 + (it.type === "horse" ? 0.05 : 0); }
+    for (var si = 0; si < signs.length; si++) { var sg = signs[si]; if (!sg.panel) continue; sg.ph += dt * (sg.broken ? 1.1 : 0.6); sg.panel.rotation.z = sg.tilt + Math.sin(sg.ph) * (sg.broken ? 0.05 : 0.008); }
+    for (var i = 0; i < items.length; i++) { var it = items[i]; it.ph += dt * 2; if (it.type === "horse") it.mesh.rotation.y = Math.atan2(px - it.x, pz - it.z) + Math.sin(it.ph * 0.5) * 0.35; else it.mesh.rotation.y += dt * 0.6; it.mesh.position.y = it.type === "horse" ? 0.05 + Math.sin(it.ph) * 0.03 : 0.85 + Math.sin(it.ph) * 0.12; }    // the buns float in the air, bobbing
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) document.getElementById("toast").classList.remove("show"); }
   }
   function vanish() { ent.visible = false; ent.position.set(-999, 0, -999); tgt = null; dmapCx = -1; }
@@ -1584,6 +1585,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     var car = makeCx(carLen, { broken: true, soot: true, missingDoor: 1 }), carO = new THREE.Group();
     car.g.rotation.set(-0.16, 0, -0.035); car.g.position.y = 0.08;
     carO.add(car.g); carO.position.set(4.55, 0, carZ); carO.rotation.y = -Math.PI / 2 + 0.05; g.add(carO);
+    addCorpse(g, rearZ + 1.1);
     // its torn-out door on the platform, glass everywhere, rubble where the nose hit
     var doorM = new THREE.MeshStandardMaterial({ color: 0x6e3414, roughness: 0.7, metalness: 0.2 });
     var td = addBox(g, doorM, 1.25, 0.06, 1.95, 7.0, 0.07, carZ + 0.4); td.rotation.set(0.05, 0.4, 0.06);
@@ -1621,6 +1623,35 @@ Look at it to freeze it. Back away to win some distance.</p>
     levelGroup.add(g);
   }
 
+  // The woman from the train: she did not get out. Curled on her side on the track bed, half under the wrecked car,
+  // one arm reaching out towards the platform, in a pool of blood.
+  var corpse = null, corpseSeen = false;
+  function addCorpse(g, z) {
+    corpse = null; corpseSeen = false;
+    var src = mAssets && mAssets.woman; if (!src || !THREE.SkeletonUtils) return;
+    var body = THREE.SkeletonUtils.clone(src.scene);
+    body.traverse(function (o) {
+      if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(0.8).lerp(new THREE.Color(0x4a0808), 0.2); } }
+    });
+    if (src.animations[0]) { var mx = new THREE.AnimationMixer(body); mx.clipAction(src.animations[0]).play(); mx.update(4); }
+    // her up axis points under the car (-x), her front along the track (+z): lying on her side, knees drawn up
+    var m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1));
+    var holder = new THREE.Group(); holder.quaternion.setFromRotationMatrix(m); holder.add(body); g.add(holder);
+    g.updateMatrixWorld(true);
+    var head = body.getObjectByName("Bip01_Head"), pel = body.getObjectByName("Bip01_Pelvis"), hp = new THREE.Vector3(), pp = new THREE.Vector3();
+    if (!head || !pel) return;
+    head.getWorldPosition(hp); pel.getWorldPosition(pp); g.worldToLocal(hp); g.worldToLocal(pp);
+    holder.position.set(5.55 - hp.x, 0.17 - pp.y, z - pp.z);      // head and shoulders under the car's side, the rest of her on the platform edge
+    holder.updateMatrixWorld(true);
+    // the arm on top reaches out from under the train
+    var up = body.getObjectByName("Bip01_R_UpperArm"), fo = body.getObjectByName("Bip01_R_Forearm"), ha = body.getObjectByName("Bip01_R_Hand");
+    if (up && fo && ha) ik2(up, fo, ha, g.localToWorld(new THREE.Vector3(6.9, 0.06, z + 0.45)), 1);
+    var hd = head; hd.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0, 0.5)));
+    var pool = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshStandardMaterial({ color: 0x2a0202, roughness: 0.18, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    pool.rotation.x = -Math.PI / 2; pool.scale.set(1.1, 0.75, 1); pool.position.set(6.15, 0.03, z + 0.1); g.add(pool);
+    var smear = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.18), pool.material); smear.rotation.x = -Math.PI / 2; smear.rotation.z = 0.25; smear.position.set(7.1, 0.031, z + 0.5); g.add(smear);
+    corpse = { x: 6.1, z: z };
+  }
   function addRailway() {
     if (!railHall) return;
     var h = railHall, X0 = h.xa * CELL, X1 = (h.xb + 1) * CELL, zc = (h.z0 + 1.5) * CELL, L = X1 - X0, g = new THREE.Group(), x;
@@ -2260,18 +2291,27 @@ Look at it to freeze it. Back away to win some distance.</p>
       var smat = new THREE.MeshBasicMaterial({ map: st.blank, side: THREE.DoubleSide });
       var sm = new THREE.Mesh(sgeo, smat);
       var sxw = (path[i][0] + 0.5) * CELL, szw = (path[i][1] + 0.5) * CELL;
-      sm.position.set(sxw, SIGN_Y, szw);
-      sm.rotation.y = Math.atan2(-hp[0], -hp[1]);
-      levelGroup.add(sm);
-      var hg = new THREE.Group(); hg.position.set(sxw, 0, szw); hg.rotation.y = sm.rotation.y; levelGroup.add(hg);   // steel plate and two rods from the ceiling, thin frame bars round the panel
-      var topY = SIGN_Y + 0.325;
+      var ryS = Math.atan2(-hp[0], -hp[1]);
+      // steel plate and two rods from the ceiling (the colleague's reference-photo box), but most of them are broken:
+      // one rod has snapped and the box hangs crooked from the other, swaying a little
+      var hg = new THREE.Group(); hg.position.set(sxw, 0, szw); hg.rotation.y = ryS; levelGroup.add(hg);
+      var topY = SIGN_Y + 0.325, broken = Math.random() < 0.7, side = Math.random() < 0.5 ? -1 : 1, ax = side * 0.38;
       addBox(hg, steelM, 0.95, 0.03, 0.2, 0, WALL_H - 0.015, 0);
-      [-0.38, 0.38].forEach(function (rx) { var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, WALL_H - topY, 8), steelM); rod.position.set(rx, (WALL_H + topY) / 2, 0); hg.add(rod); });
-      addBox(hg, steelM, 1.3, 0.025, 0.07, 0, topY, 0); addBox(hg, steelM, 1.3, 0.025, 0.07, 0, SIGN_Y - 0.325, 0);
-      addBox(hg, steelM, 0.025, 0.65, 0.07, -0.65, SIGN_Y, 0); addBox(hg, steelM, 0.025, 0.65, 0.07, 0.65, SIGN_Y, 0);
-      var gsp = new THREE.Sprite(greenGlowMat); gsp.scale.set(2.4, 1.3, 1); gsp.position.set(0, SIGN_Y, 0.08); hg.add(gsp);
+      [-0.38, 0.38].forEach(function (rx) {
+        var snapped = broken && rx !== ax, len = snapped ? 0.12 + Math.random() * 0.12 : WALL_H - topY;
+        var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 8), steelM); rod.position.set(rx, WALL_H - len / 2, 0);
+        if (snapped) rod.rotation.z = (Math.random() - 0.5) * 0.5; hg.add(rod);
+      });
+      var panel = new THREE.Group(); panel.position.set(ax, topY, 0); hg.add(panel);      // pivots on the rod that held
+      sm.position.set(-ax, SIGN_Y - topY, 0); panel.add(sm);
+      addBox(panel, steelM, 1.3, 0.025, 0.07, -ax, 0, 0); addBox(panel, steelM, 1.3, 0.025, 0.07, -ax, -0.65, 0);
+      addBox(panel, steelM, 0.025, 0.65, 0.07, -ax - 0.65, -0.325, 0); addBox(panel, steelM, 0.025, 0.65, 0.07, -ax + 0.65, -0.325, 0);
+      if (broken) { var stub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8), steelM); stub.position.set(-2 * ax, 0.05, 0); stub.rotation.z = side * 0.6; panel.add(stub); }
+      var gsp = new THREE.Sprite(greenGlowMat); gsp.scale.set(2.4, 1.3, 1); gsp.position.set(-ax, SIGN_Y - topY, 0.08); panel.add(gsp);
+      var tilt = broken ? side * (0.32 + Math.random() * 0.3) : (Math.random() - 0.5) * 0.08;
+      panel.rotation.set((Math.random() - 0.5) * (broken ? 0.25 : 0.04), 0, tilt);
       lightSrc.push({ x: sxw, y: SIGN_Y, z: szw, c: 0x35ff7a, k: 0.7, dist: 7 });
-      signs.push({ x: sxw, z: szw, mat: smat, tex: st[kind], on: false, ry: sm.rotation.y, kind: kind });
+      signs.push({ x: sxw, z: szw, mat: smat, tex: st[kind], on: false, ry: ryS, kind: kind, panel: panel, tilt: tilt, broken: broken, ph: Math.random() * 6.28, hold: 0 });
     }
 
     // yellow "GENVÄG" plates inside most shortcuts (some stay unmarked)
@@ -2584,15 +2624,17 @@ Look at it to freeze it. Back away to win some distance.</p>
       for (i = 0; i < signs.length; i++) {
         s = signs[i];
         var dx = s.x - px, dz = s.z - pz, d = Math.hypot(dx, dz);
-        if (d > 14 || d < 0.5 || d > bd) continue;
+        if (d > 16 || d < 0.5 || d > bd) continue;
         var ang = Math.acos(Math.max(-1, Math.min(1, (fx * dx + fz * dz) / d)));
         var va = Math.atan2(SIGN_Y - EYE, d) - pitch;
-        if (ang < 0.2 && Math.abs(va) < 0.24 && los(px, pz, s.x, s.z)) { pick = s; bd = d; }
+        if (ang < 0.38 && Math.abs(va) < 0.4 && los(px, pz, s.x, s.z)) { pick = s; bd = d; }
       }
     }
+    var now = performance.now() / 1000;
     for (i = 0; i < signs.length; i++) {
       s = signs[i];
-      var want = s === pick;
+      if (s === pick) s.hold = now + 4;              // stays lit for 4 s after you look away
+      var want = s === pick || now < s.hold;
       if (s.on !== want) { s.on = want; s.mat.map = want ? s.tex : blankTex; }
     }
     reading = !!pick;
@@ -2617,7 +2659,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     pool.forEach(function (l) { l.visible = true; });
     el.blinkBtn.textContent = "Hold to blink"; el.choices.hidden = true;
     buildLevel(false); resetPlayer();
-    wake.t = (level === 1 && gmode === "escape") ? 0 : 99; wake.grace = 0; wake.hot = false; wake.floor = false; wake.where = 0; wakeRoll = 0; lineT = 14; lastLine = ""; wasNear = false; voiceBusy = 0;
+    wake.t = (level === 1 && gmode === "escape") ? 0 : 99; wake.grace = 0; wake.hot = false; wake.floor = false; wake.where = 0; wakeRoll = 0; lineT = 5; lastLine = ""; wasNear = false; voiceBusy = 0; bloodLineT = 0;
     try { loadVoices(); } catch (e) {}
     vis = { phase: "calm", t: 0, next: wake.t === 0 ? 20 : 12 + Math.random() * 10, dur: 0, fake: false, first: true, cueT: 10 + Math.random() * 8, hb: 0, warnLen: 0, q: [] }; lvlTime = 0; vanish(); updateHud();
     if (wake.t === 0 && startBench) { px = startBench.x; pz = startBench.z; yaw = Math.PI / 2; pitch = -0.32; camY = -0.5; } else { camY = 0; }
@@ -2944,7 +2986,9 @@ Look at it to freeze it. Back away to win some distance.</p>
       var wr = mAssets.woman.scene; wr.position.set(-2.0, 0, -(MW / 2 - 0.3)); wr.rotation.y = 0; car.add(wr);
       wr.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(0.7); } } });
       if (mAssets.woman.animations[0]) { var wmx = new THREE.AnimationMixer(wr); wmx.clipAction(mAssets.woman.animations[0]).play(); wmx.update(4); P.mixers.push(wmx); }
-      P.woman = wr; P.womanY = 0;
+      P.woman = wr; P.womanY = 0; P.wb = {};
+      ["Bip01_Spine1", "Bip01_Spine2", "Bip01_Neck", "Bip01_Head", "Bip01_L_UpperArm", "Bip01_L_Forearm", "Bip01_L_Hand", "Bip01_R_UpperArm", "Bip01_R_Forearm", "Bip01_R_Hand"]
+        .forEach(function (n) { P.wb[n] = wr.getObjectByName(n); });
     }
     // --- outside: Stockholm across Riddarfjärden, bridge railing, masts, water ---
     var out = new THREE.Group(); S.add(out); P.bridge = out;
@@ -3041,6 +3085,8 @@ Look at it to freeze it. Back away to win some distance.</p>
   var heroVoice = {}, HERO = { going: "hero_whats_going_on", happening: "hero_whats_happening", happened: "hero_what_happened", where: "hero_where_am_i",
     hello: "hero_hello", getout: "hero_get_out", whatwas: "hero_what_was_that", dontlook: "hero_dont_look_away", keepmoving: "hero_keep_moving",
     close: "hero_its_close", whereexit: "hero_where_exit", ohgod: "hero_oh_god", calm: "hero_stay_calm", moved: "hero_something_moved",
+    whosthere: "hero_whos_there", isblood: "hero_is_that_blood", whoseblood: "hero_whose_blood", hearit: "hero_i_can_hear_it", please: "hero_please",
+    nonono: "hero_no_no_no", watching: "hero_watching_me", shouldnt: "hero_shouldnt_be_here",
     b_calm: "breath_calm", b_gasp: "breath_gasp", b_heavy: "breath_heavy", b_panic: "breath_panic" };
   function loadVoices() {
     if (!AC || heroVoice.loaded) return; heroVoice.loaded = true;
@@ -3057,29 +3103,42 @@ Look at it to freeze it. Back away to win some distance.</p>
   }
   function heroSay(k, text) {
     if (text) showToast(text);
-    var d = playVoice(k, 1.1); if (d) voiceBusy = AC.currentTime + d + 0.4;
+    var d = playVoice(k, 1.7); if (d) voiceBusy = AC.currentTime + d + 0.4;
   }
   // Short things he says to himself while you play: calm when it is far, frightened when it is near.
   var LINES = {
-    calm: [["hello", "Hello?.."], ["getout", "I need to get out of here."], ["whereexit", "Where is the exit..."], ["calm", "Stay calm. Breathe."], ["keepmoving", "Keep moving."]],
-    scared: [["whatwas", "What was that?"], ["moved", "Did something just move?"], ["ohgod", "Oh god..."]],
-    near: [["close", "It's close..."], ["dontlook", "Don't look away... don't look away."], ["ohgod", "Oh god..."]]
+    calm: [["hello", "Hello?.."], ["getout", "I need to get out of here."], ["whereexit", "Where is the exit..."], ["calm", "Stay calm. Breathe."], ["keepmoving", "Keep moving."],
+      ["whosthere", "Who's... who's there?"], ["watching", "Something's watching me..."], ["shouldnt", "I shouldn't be here."]],
+    scared: [["whatwas", "What was that?"], ["moved", "Did something just move?"], ["ohgod", "Oh god..."], ["hearit", "I can hear it..."], ["whosthere", "Who's... who's there?"]],
+    near: [["close", "It's close..."], ["dontlook", "Don't look away... don't look away."], ["ohgod", "Oh god..."], ["please", "Please... please..."], ["nonono", "No, no, no..."]],
+    blood: [["isblood", "Is that... blood?"], ["whoseblood", "Whose blood is that..."]]
   };
-  var lineT = 14, lastLine = "", wasNear = false;
+  var bloodLineT = 0, bloodSaid = 0;
+  function bloodLine() {          // the first time you step in blood, and now and then after that
+    if (state !== "play" || wake.t < 8 || !AC || AC.currentTime < voiceBusy) return;
+    if (AC.currentTime < bloodLineT) return;
+    sayFrom("blood"); bloodSaid++; bloodLineT = AC.currentTime + 40 + Math.random() * 30; lineT = Math.max(lineT, 8);
+  }
+  var lineT = 5, lastLine = "", wasNear = false;
   function sayFrom(set) {
     var pool = LINES[set].filter(function (l) { return l[0] !== lastLine; }), l = pool[Math.floor(Math.random() * pool.length)];
     lastLine = l[0]; heroSay(l[0], l[1]);
   }
   function lineTick(dt, d, seenNow) {
     if (!heroVoice.loaded) loadVoices();
+    if (corpse && !corpseSeen && state === "play" && wake.t >= 8) {
+      var cdx = corpse.x - px, cdz = corpse.z - pz, cd = Math.hypot(cdx, cdz);
+      var ang = Math.abs(wrapA(Math.atan2(-cdx, -cdz) - yaw));
+      if (cd < 9 && ang < 0.45 && AC && AC.currentTime >= voiceBusy) { corpseSeen = true; heroSay("ohgod", "Oh god..."); lineT = Math.max(lineT, 6); }
+    }
     if (state !== "play" || wake.t < 8 || wake.where > 0) return;
     var near = ent.visible && d < 9;
     lineT -= dt;
     if (near && !wasNear && lineT < 12) { sayFrom(seenNow ? "near" : "scared"); lineT = 9 + Math.random() * 5; }
     else if (lineT <= 0) {
       if (near) { sayFrom("near"); lineT = 9 + Math.random() * 6; }
-      else if (ent.visible && d < 18) { sayFrom("scared"); lineT = 16 + Math.random() * 10; }
-      else { sayFrom("calm"); lineT = 24 + Math.random() * 16; }
+      else if (ent.visible && d < 18) { sayFrom("scared"); lineT = 10 + Math.random() * 6; }
+      else { sayFrom("calm"); lineT = 13 + Math.random() * 9; }
     }
     wasNear = near;
   }
@@ -3195,6 +3254,44 @@ Look at it to freeze it. Back away to win some distance.</p>
     return false;
   }
 
+  // Two-bone IK in world space: bend the elbow to the right length, then aim the upper arm at the target.
+  var _ik = { s: new THREE.Vector3(), e: new THREE.Vector3(), w: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), bq: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3() };
+  function rotBoneWorld(bone, qWorld) {     // apply a world-space rotation to a bone
+    bone.parent.getWorldQuaternion(_ik.pq); bone.getWorldQuaternion(_ik.bq);
+    _ik.bq.premultiply(qWorld); bone.quaternion.copy(_ik.pq.invert().multiply(_ik.bq)); bone.updateMatrixWorld(true);
+  }
+  function ik2(up, fore, hand, target, weight) {
+    if (!up || !fore || !hand || weight <= 0) return;
+    up.getWorldPosition(_ik.s); fore.getWorldPosition(_ik.e); hand.getWorldPosition(_ik.w);
+    var la = _ik.s.distanceTo(_ik.e), lb = _ik.e.distanceTo(_ik.w);
+    _ik.t.copy(_ik.w).lerp(target, weight);
+    var d = Math.min(la + lb - 0.002, Math.max(Math.abs(la - lb) + 0.002, _ik.s.distanceTo(_ik.t)));
+    _ik.a.subVectors(_ik.s, _ik.e).normalize(); _ik.b.subVectors(_ik.w, _ik.e).normalize();
+    var cur = Math.acos(Math.max(-1, Math.min(1, _ik.a.dot(_ik.b)))), want = Math.acos(Math.max(-1, Math.min(1, (la * la + lb * lb - d * d) / (2 * la * lb))));
+    _ik.n.crossVectors(_ik.a, _ik.b); if (_ik.n.lengthSq() < 1e-8) _ik.n.set(0, 1, 0); _ik.n.normalize();
+    rotBoneWorld(fore, _ik.q.setFromAxisAngle(_ik.n, want - cur));
+    hand.getWorldPosition(_ik.w);
+    _ik.a.subVectors(_ik.w, _ik.s).normalize(); _ik.b.subVectors(_ik.t, _ik.s).normalize();
+    rotBoneWorld(up, _ik.q.setFromUnitVectors(_ik.a, _ik.b));
+  }
+  var _wt = new THREE.Vector3(), _we = new THREE.Euler();
+  function womanFear(t) {
+    var P = metro.parts, W = P.woman, B = P.wb; if (!W || !B) return;
+    var k = smooth01((t - MT.jolt) / 0.9); if (k <= 0) return;
+    var sh = metro.shake || 0, rk = metro.rock || 0;
+    function add(b, x, y, z) { if (!b) return; _we.set(x * k, y * k, z * k); b.quaternion.multiply(_ik.q.setFromEuler(_we)); }
+    // hunched forward, shoulders up, head darting about
+    add(B.Bip01_Spine1, 0, 0, 0.22 + Math.sin(t * 17) * 0.02 * (1 + sh));
+    add(B.Bip01_Spine2, 0, 0, 0.12);
+    add(B.Bip01_Head, Math.sin(t * 2.3) * 0.35 + Math.sin(t * 7.1) * 0.08 * (rk + sh), Math.sin(t * 1.7) * 0.15, -0.1 + Math.sin(t * 23) * 0.03 * (rk + sh));
+    W.updateMatrixWorld(true);
+    // left hand clutches the pole at the end of the bench, right hand grips the seat
+    P.car.updateMatrixWorld(true);
+    ik2(B.Bip01_L_UpperArm, B.Bip01_L_Forearm, B.Bip01_L_Hand, P.car.localToWorld(_wt.set(-1.43, 1.05 + Math.sin(t * 11) * 0.01 * sh, -0.95)), k);
+    ik2(B.Bip01_R_UpperArm, B.Bip01_R_Forearm, B.Bip01_R_Hand, P.car.localToWorld(_wt.set(-2.42, 0.5, -0.86)), k);
+    // fists clenched
+    W.traverse(function (o) { if (o.isBone && /Finger\d\d?$/.test(o.name) && !/Finger0/.test(o.name)) { _we.set(0, 0, 0.9 * k); o.quaternion.multiply(_ik.q.setFromEuler(_we)); } });
+  }
   function metroRender() {
     var P = metro.parts, t = metro.t, v = vMetro(t), sw = v / MV, rk = metro.rock || 0, sh = metro.shake || 0;
     // the car: gentle sway at speed; after the jolt a heavy rock from side to side
@@ -3207,6 +3304,7 @@ Look at it to freeze it. Back away to win some distance.</p>
       P.woman.rotation.z = Math.sin(t * 2.6 + 0.4) * 0.09 * rk + (Math.random() - 0.5) * 0.05 * sh;
       P.woman.rotation.x = Math.sin(t * 3.4) * 0.05 * rk;
       P.woman.position.x = -2.0 + Math.sin(t * 2.6) * 0.06 * rk;
+      womanFear(t);
     }
     var eye = new THREE.Vector3(mPlayer.x, MEYE, mPlayer.z);
     if (t < MT.inside) {     // step off the platform into the car
@@ -3468,11 +3566,11 @@ Look at it to freeze it. Back away to win some distance.</p>
   function wetFootstep(volume) {
     if (!AC || !soundOn || document.hidden) return;
     if (AC.state === "suspended") AC.resume();
-    if (!wetBuffer) { burst("lowpass", 1300, 0.8, 0.13 * volume, 0.22); return; }
+    if (!wetBuffer) { burst("lowpass", 1300, 0.8, 0.22 * volume, 0.22); return; }
     if (wetVoices >= 4) return;
     var source = AC.createBufferSource(), gain = AC.createGain();
     source.buffer = wetBuffer; source.playbackRate.value = 0.86 + Math.random() * 0.22;
-    gain.gain.value = volume * 0.65; source.connect(gain); gain.connect(wetBus);
+    gain.gain.value = volume * 1.05; source.connect(gain); gain.connect(wetBus);
     wetVoices++; wetPlayed++; source.onended = function () { wetVoices--; source.disconnect(); gain.disconnect(); }; source.start();
   }
   function initAudio() {
@@ -3480,7 +3578,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
-      wetBus = AC.createGain(); wetBus.gain.value = 0.8;
+      wetBus = AC.createGain(); wetBus.gain.value = 1.15;
       wetAnalyser = AC.createAnalyser(); wetAnalyser.fftSize = 512;
       wetBus.connect(wetAnalyser); wetAnalyser.connect(master);
       fetch("audio/wet-step.ogg").then(function (r) { if (!r.ok) throw new Error("wet step audio"); return r.arrayBuffer(); })
@@ -3647,7 +3745,7 @@ Look at it to freeze it. Back away to win some distance.</p>
       riser.gain.setTargetAtTime(rc * 0.05, AC.currentTime, 0.1);
       riserOsc.frequency.setTargetAtTime(700 + rc * 500, AC.currentTime, 0.1);
     }
-    if (musicGain) musicGain.gain.setTargetAtTime(0.3 + close * 0.2, AC.currentTime, 0.5);
+    if (musicGain) musicGain.gain.setTargetAtTime((0.3 + close * 0.2) * (AC.currentTime < voiceBusy ? 0.4 : 1), AC.currentTime, 0.25);
     hbT -= dt;
     if (hbT <= 0) {                       // always beating: ~65 bpm when it is far, racing when it is close
       heartBeat(close);
