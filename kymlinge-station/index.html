@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Nosifer&family=Creepster&family=Special+Elite&display=swap">
 <script src="vendor/three/three.min.js"></script>
 <!-- Compatible local toolkit; effects are available but not enabled automatically. -->
 <script src="vendor/three/GLTFLoader.js"></script>
@@ -139,6 +139,38 @@ h1 {
 .o-title { font-family: var(--font-sign); font-weight: 700; font-size: clamp(20px, 4.4vw, 30px); color: var(--text-strong); letter-spacing: 0.02em; text-wrap: balance; }
 .o-body { color: var(--text-strong); font-size: 14px; line-height: 1.7; white-space: pre-line; }
 .o-cta { color: var(--green); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+/* start screen: the poster, a bleeding title, the story */
+.o-start { display: none; }
+.overlay.start { background: #000; justify-content: flex-start; padding: 0; overflow: hidden; }
+.overlay.start::before {
+  content: ""; position: absolute; inset: -4%;
+  background: url("poster-wide.jpg") center 38% / cover no-repeat;
+  animation: oZoom 26s ease-in-out infinite alternate, oFlick 7s steps(1) infinite; filter: contrast(1.08) saturate(0.9);
+}
+.overlay.start::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.75) 100%), linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 48%, rgba(0,0,0,0.92) 78%);
+}
+.overlay.start > .o-title, .overlay.start > .o-body, .overlay.start > .o-cta { display: none; }
+.overlay.start .o-start { display: flex; position: relative; z-index: 1; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 3.5% 6% 3%; box-sizing: border-box; }
+.o-logo { margin: 0; line-height: 0.9; display: flex; flex-direction: column; align-items: center; }
+.o-k { font-family: "Nosifer", "Creepster", Impact, serif; font-weight: 400; font-size: clamp(30px, 7.4vw, 72px); color: #a30f0f; letter-spacing: 0.06em;
+  text-shadow: 0 0 18px rgba(200, 0, 0, 0.55), 0 2px 0 #3a0000, 0 0 2px #000; animation: oTitle 5s infinite; }
+.o-s { font-family: "Creepster", "Nosifer", Impact, serif; font-size: clamp(18px, 3.6vw, 38px); color: #c9c2b8; letter-spacing: 0.5em; margin-right: -0.5em; text-shadow: 0 0 10px rgba(0,0,0,0.9); opacity: 0.85; }
+.o-tag { font-family: "Special Elite", var(--font-mono); color: rgba(220, 215, 205, 0.6); font-size: 13px; letter-spacing: 0.35em; margin-top: 6px !important; }
+.o-story { margin-top: auto; max-width: 64ch; text-align: center; font-family: "Special Elite", var(--font-mono); color: #ddd6cb; font-size: clamp(11px, 1.45vw, 14px); line-height: 1.55; text-shadow: 0 1px 3px #000; }
+.o-story p { margin: 0 0 6px; max-width: none; }
+.o-story b { color: #ff5a4d; font-weight: 400; }
+.o-when { color: #ff5a4d; letter-spacing: 0.25em; text-transform: uppercase; font-size: 0.85em; margin-bottom: 8px !important; }
+.o-rules { color: rgba(170, 220, 185, 0.85); font-family: var(--font-mono); font-size: 0.85em; margin-top: 8px !important; }
+.o-start kbd { border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; font-family: var(--font-mono); font-size: 0.9em; }
+.o-go { margin-top: 10px !important; color: #fff; font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; padding: 8px 18px; border: 1px solid rgba(255, 70, 60, 0.7);
+  background: rgba(120, 0, 0, 0.35); box-shadow: 0 0 18px rgba(255, 0, 0, 0.25); animation: oPulse 1.8s ease-in-out infinite; }
+@keyframes oZoom { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.08) translate(-1%, 1.5%); } }
+@keyframes oFlick { 0%, 100% { opacity: 1; } 61% { opacity: 0.55; } 62% { opacity: 1; } 64% { opacity: 0.35; } 65% { opacity: 1; } 89% { opacity: 0.7; } 90% { opacity: 1; } }
+@keyframes oTitle { 0%, 100% { opacity: 1; transform: none; } 47% { opacity: 1; } 48% { opacity: 0.6; transform: translateX(1px); } 49% { opacity: 1; transform: none; } 72% { transform: skewX(-2deg); } 73% { transform: none; } }
+@keyframes oPulse { 0%, 100% { box-shadow: 0 0 10px rgba(255, 0, 0, 0.2); opacity: 0.85; } 50% { box-shadow: 0 0 26px rgba(255, 0, 0, 0.55); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .overlay.start::before, .o-k, .o-go { animation: none; } }
 .dir { position: absolute; left: 50%; bottom: 14px; width: 60px; height: 60px; margin-left: -30px; pointer-events: none; opacity: 0; }
 .dir i { position: absolute; inset: 0; display: block; border: 1px solid rgba(255, 90, 77, 0.35); border-radius: 50%; }
 .dir i::before {
@@ -215,7 +247,20 @@ h1 {
         <span id="scoreLabel">Points 0</span>
         <span id="bestLabel">Best 0</span>
       </div>
-      <div class="overlay" id="overlay">
+      <div class="overlay start" id="overlay">
+        <div class="o-start">
+          <h1 class="o-logo"><span class="o-k">Kymlinge</span><span class="o-s">Station</span></h1>
+          <p class="o-tag">don't blink...</p>
+          <div class="o-story">
+            <p class="o-when">Stockholm · 01:12 · the last train</p>
+            <p>You fell asleep on the last train from Slussen. The car started to shake, the lights died&nbsp;&hellip; and it <b>crashed</b>.</p>
+            <p>You wake up in <b>Kymlinge</b>: the station that was built but never opened. No trains stop here. Nobody comes down here.</p>
+            <p>But you are not alone. Something long dead walks the platforms. <b>It moves only when you look away.</b></p>
+            <p>Find the emergency exit before it reaches you.</p>
+            <p class="o-rules">Look at it to freeze it &nbsp;·&nbsp; Hold <kbd>Space</kbd> to blink &nbsp;·&nbsp; Green signs lead out</p>
+          </div>
+          <p class="o-go">Press <kbd>Space</kbd> or tap to start</p>
+        </div>
         <p class="o-title" id="oTitle">You fell asleep on the last train.</p>
         <p class="o-body" id="oBody">Something long dead walks this station. Find the exit.
 Signs only read when you look straight at them, and it moves whenever you are not looking at it.
@@ -266,7 +311,7 @@ Look at it to freeze it. Back away to win some distance.</p>
   function fail(msg) {
     el.oTitle.textContent = "Can't start";
     el.oBody.textContent = msg; el.oCta.textContent = "";
-    el.overlay.hidden = false;
+    el.overlay.classList.remove("start"); el.overlay.hidden = false;
   }
   if (!window.THREE) { fail("The 3D library did not load. Check your connection and reload."); return; }
   var THREE = window.THREE;
@@ -2667,7 +2712,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     if (wake.t === 0 && startBench && metro.ready) startMetro();      // the night train ride replaces the bench when its models have loaded
     glEl.style.filter = "";
     state = "play"; held = false; ignoreUntilRelease = true;
-    el.overlay.hidden = true;
+    el.overlay.hidden = true; el.overlay.classList.remove("start");
     updateHud();
   }
   function pressBlink(v) {
