@@ -1903,7 +1903,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     yaw += dy * Math.min(1, dt * 3); pitch += (0.1 - pitch) * Math.min(1, dt * 2);
     stepT -= dt; if (stepT <= 0 && u < 0.9) { footstep(1, 0); stepT = 0.5; }
     if (exitGlow) exitGlow.material.opacity = 0.6 + 0.4 * u;
-    if (exitDoor) exitDoor.rotation.y = -Math.min(1, exitT / 1.5) * 1.65;   // the fire door swings open toward you
+    if (exitDoor) exitDoor.rotation.y = Math.min(1, exitT / 1.5) * 1.65;   // you push the bar and the fire door swings OUT, away from you
     setFade(Math.max(0, (u - 0.55) / 0.45) * 0.98, "#eaf3ff");
     lightT -= dt; if (lightT <= 0) { updateLights(); lightT = 0.12; }
     if (exitT >= T + 0.25) {
@@ -4007,7 +4007,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     });
     window.__game.hunt = startHunt;
     window.__game.visObj = function () { return vis; }; window.__game.entDist = entDist;
-    window.__game.atExit = function (d, k) { if (!exitDir) return false; px = exitPos.x - exitDir.dx * d; pz = exitPos.z - exitDir.dz * d; yaw = Math.atan2(-exitDir.dx, -exitDir.dz); pitch = 0; if (exitDoor) exitDoor.rotation.y = -(k || 0) * 1.65; return true; };
+    window.__game.atExit = function (d, k) { if (!exitDir) return false; px = exitPos.x - exitDir.dx * d; pz = exitPos.z - exitDir.dz * d; yaw = Math.atan2(-exitDir.dx, -exitDir.dz); pitch = 0; if (exitDoor) exitDoor.rotation.y = (k || 0) * 1.65; return true; };
     window.__game.signList = function () { return signs.map(function (s) { return [s.x, s.z, s.ry, s.kind]; }); };
     window.__game.tp = function (x, z, y) { px = x; pz = z; yaw = y; pitch = 0; };
     window.__game.hands = function () { var o = []; levelGroup.traverse(function (m) { if (m.isMesh && m.material && m.material.map === handTex && handTex) o.push([m.position.x, m.position.y, m.position.z, m.rotation.y]); }); return o; };
