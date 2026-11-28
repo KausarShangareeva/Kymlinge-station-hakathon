@@ -2882,7 +2882,7 @@ Look at it to freeze it. Back away to win some distance.</p>
      ("What's going on?!", "Ahhh! What's happening?!"), the train crashes, you are thrown out, everything goes black,
      and you come to on the floor of Kymlinge ("What... happened...", "Where am I?"). Space skips. */
   var MT = { walkIn: 0.6, inside: 3.0, doors: 3.4, depart: 4.6, lookR: 6.6, lookL: 8.8, front: 10.8, jolt: 11.6,
-             line1: 12.3, line2: 14.9, crash: 17.2, black: 17.8, end: 19.6 };
+             line1: 12.3, line2: 14.9, crash: 17.2, black: 17.8, end: 22.4 };   // a long black at the end: her cry for help fading out
   var metro = { ready: false, active: false, t: 0, scene: null, parts: {} }, MV = 15;
   var MW = 2.7, MLEN = 16, MH = 2.2, MEYE = 1.66;
   var mPlayer = new THREE.Vector3(0.35, 0, 0.3), mBoard = new THREE.Vector3(0, 0, 3.4);
@@ -3113,6 +3113,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     close: "hero_its_close", whereexit: "hero_where_exit", ohgod: "hero_oh_god", calm: "hero_stay_calm", moved: "hero_something_moved",
     whosthere: "hero_whos_there", isblood: "hero_is_that_blood", whoseblood: "hero_whose_blood", hearit: "hero_i_can_hear_it", please: "hero_please",
     nonono: "hero_no_no_no", watching: "hero_watching_me", shouldnt: "hero_shouldnt_be_here",
+    w_omg: "woman_oh_my_god", w_what: "woman_what_the", w_happening: "woman_whats_happening", w_nonono: "woman_no_no_no", w_help: "woman_help", h_aah: "hero_aah",
     c_train: "hero_she_was_on_the_train", c_poor: "hero_poor_woman", c_sorry: "hero_so_sorry", c_me: "hero_could_have_been_me",
     b_calm: "breath_calm", b_gasp: "breath_gasp", b_heavy: "breath_heavy", b_panic: "breath_panic" };
   function loadVoices() {
@@ -3127,6 +3128,37 @@ Look at it to freeze it. Back away to win some distance.</p>
     var buf = heroVoice[k]; if (!AC || !buf || !soundOn) return 0;
     try { var s2 = AC.createBufferSource(); s2.buffer = buf; var g = AC.createGain(); g.gain.value = vol; s2.connect(g); g.connect(master); s2.start(); } catch (e) { return 0; }
     return buf.duration;
+  }
+  function womanSay(k) {
+    var buf = heroVoice[k]; if (!AC || !buf || !soundOn) return;
+    try {
+      var s2 = AC.createBufferSource(); s2.buffer = buf; var g = AC.createGain(); g.gain.value = 1.0;
+      var pan = AC.createStereoPanner ? AC.createStereoPanner() : null; if (pan) pan.pan.value = -0.55;
+      s2.connect(g); if (pan) { g.connect(pan); pan.connect(master); } else g.connect(master); s2.start();
+    } catch (e) {}
+  }
+  function womanFar(k) {
+    var buf = heroVoice[k]; if (!AC || !buf || !soundOn) return;
+    try {
+      var t0 = AC.currentTime, s2 = AC.createBufferSource(); s2.buffer = buf;
+      var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(1800, t0); lp.frequency.linearRampToValueAtTime(500, t0 + buf.duration);
+      var g = AC.createGain(); g.gain.setValueAtTime(0.75, t0); g.gain.linearRampToValueAtTime(0.5, t0 + buf.duration * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t0 + buf.duration);
+      var dl = AC.createDelay(1); dl.delayTime.value = 0.23; var fb = AC.createGain(); fb.gain.value = 0.38;       // echo down the tunnel
+      s2.connect(lp); lp.connect(g); g.connect(master); g.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(master);
+      s2.start(t0); setTimeout(function () { try { fb.gain.value = 0; } catch (e) {} }, (buf.duration + 1.5) * 1000);
+    } catch (e) {}
+  }
+  function headHit() {        // a dull thud: your head against the pole / the floor
+    if (!AC || !noiseBuf) return;
+    try {
+      var t0 = AC.currentTime, o = AC.createOscillator(), og = AC.createGain(); o.type = "sine";
+      o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.25);
+      og.gain.setValueAtTime(0.0001, t0); og.gain.exponentialRampToValueAtTime(1.0, t0 + 0.008); og.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.45);
+      o.connect(og); og.connect(master); o.start(t0); o.stop(t0 + 0.5);
+      var s = AC.createBufferSource(); s.buffer = noiseBuf; var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420; var g = AC.createGain();
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.8, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.22);
+      s.connect(lp); lp.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0 + 0.3);
+    } catch (e) {}
   }
   function heroSay(k, text) {
     if (text) showToast(text);
@@ -3192,7 +3224,7 @@ Look at it to freeze it. Back away to win some distance.</p>
   function startMetro() {
     if (!metro.scene) buildMetro();
     var P = metro.parts;
-    metro.active = true; metro.t = 0; metro.evt = {}; metro.shake = 0;
+    metro.active = true; metro.t = 0; metro.evt = {}; metro.shake = 0; metro.skipped = false;
     P.pass.forEach(function (p) { p.visible = true; });
     P.doors.forEach(function (d) { d.m.position.x = d.x0 + d.dir * 0.64; });     // standing open at the platform
     P.bridge.visible = true; P.tunnel.visible = false; P.plat.visible = true; P.tunPlus.position.x = 0;
@@ -3210,11 +3242,11 @@ Look at it to freeze it. Back away to win some distance.</p>
     wake.t = 0; wake.floor = true; lid = 1; ignoreUntilRelease = true;
     setFade(1, "#000"); fadeTarget = 0; fadeSpeed = 0.9;
   }
-  function skipMetro() { if (metro.t < MT.black) metro.t = MT.black; }
+  function skipMetro() { if (metro.t < MT.end - 0.4) { metro.skipped = true; metro.t = MT.end - 0.4; setFade(1, "#000"); fadeTarget = 1; metroAudioStop(); } }   // nothing fires on the way
 
   function stepMetro(dt) {
     var P = metro.parts, t0 = metro.t; metro.t += dt; var t = metro.t, E = metro.evt;
-    function once(k, at) { if (!E[k] && t >= at) { E[k] = true; return true; } return false; }
+    function once(k, at) { if (!E[k] && t >= at) { E[k] = true; return !metro.skipped; } return false; }
     held = false;
     // the head: you look where you like until it turns by itself to the right, then the left, then ahead
     var auto = null;
@@ -3263,6 +3295,13 @@ Look at it to freeze it. Back away to win some distance.</p>
             : (Math.random() < 0.5 ? "K Y M L I N G E   ·   K Y M L I N G E   ·   " : "Näs#a st@tion: ?????   ·   ");
     ledDraw(led, t);
     // the crash: impact, glass, you are thrown, white, then black
+    if (once("wWhat", MT.jolt + 0.2)) womanSay("w_what");
+    if (once("wOmg", MT.line1 + 1.4)) womanSay("w_omg");
+    if (once("wHap", MT.line2 + 1.3)) womanSay("w_happening");
+    if (once("wNo", MT.crash - 0.75)) womanSay("w_nonono");
+    if (once("hit", MT.crash + 0.45)) { headHit(); metro.shake = Math.max(metro.shake, 2.2); }
+    if (once("aah", MT.crash + 0.55)) heroSay("h_aah", "Aaahh...");
+    if (once("help", MT.crash + 2.4)) { womanFar("w_help"); showToast("Heeeelp..."); }
     if (once("crash", MT.crash)) {
       mBoom(1.4); mScreech(1.2, 1.4); mHiss(1.6, 2.2);
       metro.shake = 2; setFade(0.95, "#ffffff"); fadeTarget = 0.4; fadeSpeed = 2.5;
@@ -3312,9 +3351,10 @@ Look at it to freeze it. Back away to win some distance.</p>
     var sh = metro.shake || 0, rk = metro.rock || 0;
     function add(b, x, y, z) { if (!b) return; _we.set(x * k, y * k, z * k); b.quaternion.multiply(_ik.q.setFromEuler(_we)); }
     // hunched forward, shoulders up, head darting about
-    add(B.Bip01_Spine1, 0, 0, 0.22 + Math.sin(t * 17) * 0.02 * (1 + sh));
-    add(B.Bip01_Spine2, 0, 0, 0.12);
-    add(B.Bip01_Head, Math.sin(t * 2.3) * 0.35 + Math.sin(t * 7.1) * 0.08 * (rk + sh), Math.sin(t * 1.7) * 0.15, -0.1 + Math.sin(t * 23) * 0.03 * (rk + sh));
+    add(B.Bip01_Spine1, Math.sin(t * 1.3) * 0.08, 0, 0.26 + Math.sin(t * 17) * 0.035 * (1 + sh));
+    add(B.Bip01_Spine2, 0, Math.sin(t * 2.1) * 0.06, 0.14 + Math.sin(t * 29) * 0.02);
+    add(B.Bip01_Neck, Math.sin(t * 3.1) * 0.15, 0, 0);
+    add(B.Bip01_Head, Math.sin(t * 3.7) * 0.5 + Math.sin(t * 9.1) * 0.12 * (rk + sh), Math.sin(t * 2.4) * 0.22, -0.15 + Math.sin(t * 23) * 0.05 * (1 + rk + sh));
     W.updateMatrixWorld(true);
     // left hand clutches the pole at the end of the bench, right hand grips the seat
     P.car.updateMatrixWorld(true);

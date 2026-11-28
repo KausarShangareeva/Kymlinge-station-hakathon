@@ -19,5 +19,6 @@ The adapted image is shared under the same licence, CC BY-SA 4.0.
 `audio/hero_whats_going_on.ogg`, `hero_whats_happening.ogg`, `hero_what_happened.ogg` and `hero_where_am_i.ogg`
 were generated for this game with ElevenLabs (voice "Lip", model eleven_v4), trimmed and re-encoded as Ogg Vorbis.
 The short in-game lines (`hero_hello.ogg` … `hero_something_moved.ogg`) and the breaths (`breath_*.ogg`) come from the same voice and model.
+The passenger's voice (`woman_*.ogg`) was generated with ElevenLabs (voice "Gentle Mara", model eleven_v4).
 
 The car, the crashed train and all sounds other than the voice are made in code.
