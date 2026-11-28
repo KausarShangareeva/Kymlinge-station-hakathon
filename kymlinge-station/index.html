@@ -1664,9 +1664,10 @@ Look at it to freeze it. Back away to win some distance.</p>
 
   // The woman from the train: she did not get out. Curled on her side on the track bed, half under the wrecked car,
   // one arm reaching out towards the platform, in a pool of blood.
-  var corpse = null, corpseSeen = false;
+  var corpse = null, corpseSeen = false, corpseN = 0, corpseCool = 0;
+  var CORPSE_LINES = [["c_train", "Oh god... she... she was with me on the train..."], ["c_poor", "Poor woman..."], ["c_sorry", "I'm so sorry..."], ["c_me", "That could have been me..."]];
   function addCorpse(g, z) {
-    corpse = null; corpseSeen = false;
+    corpse = null; corpseSeen = false; corpseN = 0; corpseCool = 0;
     var src = mAssets && mAssets.woman; if (!src || !THREE.SkeletonUtils) return;
     var body = THREE.SkeletonUtils.clone(src.scene);
     body.traverse(function (o) {
@@ -3028,10 +3029,10 @@ Look at it to freeze it. Back away to win some distance.</p>
     });
     var far = new THREE.Mesh(new THREE.PlaneGeometry(160, 40), new THREE.MeshBasicMaterial({ map: farT, fog: false })); far.position.set(0, 2, 75); far.rotation.y = Math.PI; out.add(far); P.far = far;
     P.posts = []; var postMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.7 });
-    for (var i = 0; i < 24; i++) [-1, 1].forEach(function (sd) { var p = box(0.1, 1.1, 0.1, postMat, 0, 0.35, sd * 2.1, out); p.userData.x0 = i * 2.5 - 30; P.posts.push(p); });
+    for (var i = 0; i < 24; i++) [-1, 1].forEach(function (sd) { var p = box(0.1, 1.1, 0.1, postMat, 0, 0.35, sd * 2.1, out); p.userData.x0 = i * 2.5 - 30 + 1.25; P.posts.push(p); });
     [-1, 1].forEach(function (sd) { var rl = box(200, 0.06, 0.06, postMat, 0, 0.9, sd * 2.1, out); });
-    P.masts = []; for (var j = 0; j < 4; j++) [-1, 1].forEach(function (sd) { var m = box(0.18, 5.2, 0.18, postMat, 0, 1.6, sd * 2.6, out); m.userData.x0 = j * 25 - 50; P.masts.push(m); });
-    for (var j2 = 0; j2 < 4; j2++) { var arm2 = box(0.08, 0.08, 5.2, postMat, 0, 3.9, 0, out); arm2.userData.x0 = j2 * 25 - 50; P.masts.push(arm2); }
+    P.masts = []; for (var j = 0; j < 4; j++) [-1, 1].forEach(function (sd) { var m = box(0.18, 5.2, 0.18, postMat, 0, 1.6, sd * 2.6, out); m.userData.x0 = j * 25 - 50 + 12.5; P.masts.push(m); });
+    for (var j2 = 0; j2 < 4; j2++) { var arm2 = box(0.08, 0.08, 5.2, postMat, 0, 3.9, 0, out); arm2.userData.x0 = j2 * 25 - 50 + 12.5; P.masts.push(arm2); }
     // tunnel
     var tunT = mTex(512, 256, function (c, w, h) {
       c.fillStyle = "#1a0f0e"; c.fillRect(0, 0, w, h);
@@ -3112,6 +3113,7 @@ Look at it to freeze it. Back away to win some distance.</p>
     close: "hero_its_close", whereexit: "hero_where_exit", ohgod: "hero_oh_god", calm: "hero_stay_calm", moved: "hero_something_moved",
     whosthere: "hero_whos_there", isblood: "hero_is_that_blood", whoseblood: "hero_whose_blood", hearit: "hero_i_can_hear_it", please: "hero_please",
     nonono: "hero_no_no_no", watching: "hero_watching_me", shouldnt: "hero_shouldnt_be_here",
+    c_train: "hero_she_was_on_the_train", c_poor: "hero_poor_woman", c_sorry: "hero_so_sorry", c_me: "hero_could_have_been_me",
     b_calm: "breath_calm", b_gasp: "breath_gasp", b_heavy: "breath_heavy", b_panic: "breath_panic" };
   function loadVoices() {
     if (!AC || heroVoice.loaded) return; heroVoice.loaded = true;
@@ -3151,10 +3153,14 @@ Look at it to freeze it. Back away to win some distance.</p>
   }
   function lineTick(dt, d, seenNow) {
     if (!heroVoice.loaded) loadVoices();
-    if (corpse && !corpseSeen && state === "play" && wake.t >= 8) {
+    // every time you turn to look at her again, he says one more thing about her
+    if (corpse && state === "play" && wake.t >= 8) {
       var cdx = corpse.x - px, cdz = corpse.z - pz, cd = Math.hypot(cdx, cdz);
-      var ang = Math.abs(wrapA(Math.atan2(-cdx, -cdz) - yaw));
-      if (cd < 9 && ang < 0.45 && AC && AC.currentTime >= voiceBusy) { corpseSeen = true; heroSay("ohgod", "Oh god..."); lineT = Math.max(lineT, 6); }
+      var looking = cd < 10 && Math.abs(wrapA(Math.atan2(-cdx, -cdz) - yaw)) < 0.45 && los(px, pz, corpse.x, corpse.z);
+      if (looking && !corpseSeen && corpseN < CORPSE_LINES.length && AC && AC.currentTime >= voiceBusy && AC.currentTime > corpseCool) {
+        var cl = CORPSE_LINES[corpseN++]; heroSay(cl[0], cl[1]); corpseSeen = true; corpseCool = AC.currentTime + 4; lineT = Math.max(lineT, 8);
+      }
+      if (!looking && cd > 0) corpseSeen = false;           // looked away: the next look gets the next line
     }
     if (state !== "play" || wake.t < 8 || wake.where > 0) return;
     var near = ent.visible && d < 9;
@@ -3728,6 +3734,12 @@ Look at it to freeze it. Back away to win some distance.</p>
   }
   function breathTick(dt) {
     if (state !== "play") return;
+    if (metro.active) {                          // on the train: calm, silent, until it starts to shake
+      if (metro.t < MT.jolt || metro.t > MT.crash) { breathT = Math.max(breathT, 0.6); return; }
+      breathT -= dt;
+      if (breathT <= 0 && (!AC || AC.currentTime >= voiceBusy)) { var bl = playVoice(metro.t < MT.line2 ? "b_heavy" : "b_panic", 0.8); breathT = (bl || 1) * 0.9 + 0.3; }
+      return;
+    }
     var d = Math.hypot(ent.position.x - px, ent.position.z - pz), fear = ent.visible ? Math.max(0, Math.min(1, (12 - d) / 11)) : 0;
     var moving = walkT > 0 && stepT > 0 ? 1 : 0;
     breathT -= dt;
