@@ -158,9 +158,11 @@ h1 {
   text-shadow: 0 0 18px rgba(200, 0, 0, 0.55), 0 2px 0 #3a0000, 0 0 2px #000; animation: oTitle 5s infinite; }
 .o-s { font-family: "Creepster", "Nosifer", Impact, serif; font-size: clamp(18px, 3.6vw, 38px); color: #c9c2b8; letter-spacing: 0.5em; margin-right: -0.5em; text-shadow: 0 0 10px rgba(0,0,0,0.9); opacity: 0.85; }
 .o-tag { font-family: "Special Elite", var(--font-mono); color: rgba(220, 215, 205, 0.6); font-size: 13px; letter-spacing: 0.35em; margin-top: 6px !important; }
-.o-story { margin-top: auto; max-width: 64ch; text-align: center; font-family: "Special Elite", var(--font-mono); color: #ddd6cb; font-size: clamp(11px, 1.45vw, 14px); line-height: 1.55; text-shadow: 0 1px 3px #000; }
-.o-story p { margin: 0 0 6px; max-width: none; }
-.o-story b { color: #ff5a4d; font-weight: 400; }
+.o-story { margin-top: auto; max-width: min(92%, 660px); text-align: center; font-family: var(--font-sign); color: #f2eee8; font-size: clamp(14px, 1.75vw, 18px); font-weight: 600; line-height: 1.45; letter-spacing: 0.01em;
+  background: rgba(0, 0, 0, 0.62); padding: 14px 22px; border-radius: 6px; text-shadow: 0 1px 2px #000; }
+.o-story p { margin: 0 0 4px; max-width: none; }
+.o-story b { color: #ff6b5e; font-weight: 700; }
+.o-goal { margin-top: 8px !important; color: #fff; font-weight: 700; letter-spacing: 0.04em; }
 .o-when { color: #ff5a4d; letter-spacing: 0.25em; text-transform: uppercase; font-size: 0.85em; margin-bottom: 8px !important; }
 .o-rules { color: rgba(170, 220, 185, 0.85); font-family: var(--font-mono); font-size: 0.85em; margin-top: 8px !important; }
 .o-start kbd { border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; font-family: var(--font-mono); font-size: 0.9em; }
@@ -252,12 +254,10 @@ h1 {
           <h1 class="o-logo"><span class="o-k">Kymlinge</span><span class="o-s">Station</span></h1>
           <p class="o-tag">don't blink...</p>
           <div class="o-story">
-            <p class="o-when">Stockholm · 01:12 · the last train</p>
-            <p>You fell asleep on the last train from Slussen. The car started to shake, the lights died&nbsp;&hellip; and it <b>crashed</b>.</p>
-            <p>You wake up in <b>Kymlinge</b>: the station that was built but never opened. No trains stop here. Nobody comes down here.</p>
-            <p>But you are not alone. Something long dead walks the platforms. <b>It moves only when you look away.</b></p>
-            <p>Find the emergency exit before it reaches you.</p>
-            <p class="o-rules">Look at it to freeze it &nbsp;·&nbsp; Hold <kbd>Space</kbd> to blink &nbsp;·&nbsp; Green signs lead out</p>
+            <p>You fell asleep on the last train. It crashed.</p>
+            <p>You woke up in <b>Kymlinge</b>, a station that never opened.</p>
+            <p>Something walks here. <b>It moves only when you look away.</b></p>
+            <p class="o-goal">Find the exit.</p>
           </div>
           <p class="o-go">Press <kbd>Space</kbd> or tap to start</p>
         </div>
